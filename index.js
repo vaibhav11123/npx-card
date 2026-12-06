@@ -6,6 +6,7 @@
 'use strict';
 const { spawn } = require('child_process');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 
 process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); });
@@ -116,6 +117,7 @@ function menuText() {
     ['3', 'resume', 'One-page text resume and PDF link'],
     ['4', 'hire', 'Email, GitHub, LinkedIn, site'],
     ['5', 'save', 'Save my contact (.vcf) to this folder'],
+    ['6', 'world', 'Ride a painted dreamworld in your browser (local, no network)'],
     ['q', 'quit', ''],
   ];
 }
@@ -273,7 +275,57 @@ async function demo() {
 
 // ---- Interactive menu ---------------------------------------------------
 
-const actions = { 1: demo, 2: showProjects, 3: showResume, 4: showHire, 5: saveVcard };
+// ---- Dreamworld: a tiny local server for the bundled world/ folder -------------
+// Binds to 127.0.0.1 only, serves GET/HEAD of files inside world/, makes no outbound requests.
+let worldServer = null;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
+function startWorld(openBrowser) {
+  return new Promise((resolve) => {
+    if (worldServer) return resolve(worldServer.url);
+    const root = path.join(__dirname, 'world');
+    const srv = http.createServer((req, res) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+      let p;
+      try { p = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
+      if (p === '/') p = '/index.html';
+      const file = path.normalize(path.join(root, p));
+      if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
+      fs.readFile(file, (err, buf) => {
+        if (err) { res.writeHead(404); return res.end('not found'); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': buf.length });
+        res.end(req.method === 'HEAD' ? undefined : buf);
+      });
+    });
+    srv.listen(0, '127.0.0.1', () => {
+      const url = 'http://127.0.0.1:' + srv.address().port + '/';
+      worldServer = { srv, url };
+      if (openBrowser) openUrl(url);
+      resolve(url);
+    });
+  });
+}
+function openUrl(url) {
+  const cmd = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+  try { const ch = spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }); ch.on('error', () => {}); ch.unref(); } catch (e) { /* the URL is printed anyway */ }
+}
+async function world() {
+  const url = await startWorld(!has('--no-open'));
+  out();
+  out('  ' + bold(amber('Dreamworld')) + dim('  a painted road to a castle in the clouds'));
+  out('  ' + cyan(url) + dim('   (served from this machine, 127.0.0.1 only)'));
+  out('  ' + dim('Scroll, drag or press the arrow keys to ride. Move the mouse to look around.'));
+  out('  ' + dim('Needs WebGL. If the browser did not open, copy the link above.'));
+  out();
+}
+async function worldAlone() {
+  await world();
+  out('  ' + dim('Press Ctrl+C to stop.'));
+  out();
+  const stop = () => { if (worldServer) worldServer.srv.close(); process.exit(0); };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+}
+
+const actions = { 1: demo, 2: showProjects, 3: showResume, 4: showHire, 5: saveVcard, 6: world };
 
 function interactive() {
   return new Promise((resolve) => {
@@ -282,7 +334,7 @@ function interactive() {
     stdin.setRawMode(true);
     stdin.resume();
     stdin.setEncoding('utf8');
-    const end = () => { stdin.setRawMode(false); stdin.pause(); resolve(); };
+    const end = () => { stdin.setRawMode(false); stdin.pause(); if (worldServer) worldServer.srv.close(); resolve(); };
     printMenu();
     stdin.on('data', async (k) => {
       if (busy) return;
@@ -304,6 +356,7 @@ function usage() {
   out('npx vaibhav11123 --resume   one-page text resume + PDF link');
   out('npx vaibhav11123 --hire     contact details');
   out('npx vaibhav11123 --vcard    save contact as vaibhav-singh.vcf');
+  out('npx vaibhav11123 --world    ride the dreamworld in your browser (local server; --no-open to skip launching)');
   out('flags: --fast (no animation), --no-color');
 }
 
@@ -314,6 +367,7 @@ function usage() {
   if (has('--resume')) return showResume();
   if (has('--hire')) return showHire();
   if (has('--vcard')) return saveVcard();
+  if (has('--world')) return worldAlone();
   await intro();
   if (isTTY && !has('--no-menu')) await interactive();
   else { showProjects(); showHire(); out('  ' + dim('Try: npx vaibhav11123 --demo | --resume | --hire')); out(); }
