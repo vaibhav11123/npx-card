@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vaibhav Singh</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#0b1c33; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .ui { position:fixed; z-index:10; color:#fff; user-select:none; }
+  .brand { top:26px; left:32px; font:500 13px/1 Inter,sans-serif; letter-spacing:.14em; text-transform:uppercase; opacity:.92; text-shadow:0 1px 12px rgba(10,30,60,.45); display:flex; align-items:center; gap:8px;}
+  .brand svg { width:14px; height:14px; }
+  .hero { left:40px; bottom:52px; max-width:640px; text-shadow:0 2px 24px rgba(10,30,60,.5); }
+  .hero h1 { font-family:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif; font-weight:400; font-size:clamp(64px,9.5vw,150px); line-height:.88; margin:0 0 18px -4px; letter-spacing:-.01em; }
+  .hero p { font:400 14.5px/1.55 Inter,sans-serif; margin:0 0 14px; max-width:360px; color:rgba(255,255,255,.94); }
+  .hero .tag { display:inline-flex; align-items:center; gap:7px; font:500 12px/1 Inter,sans-serif; color:#fff; background:rgba(20,40,70,.35); border:1px solid rgba(255,255,255,.35); padding:7px 12px; border-radius:999px; backdrop-filter:blur(6px); }
+  .hero .tag i { width:6px; height:6px; border-radius:50%; background:#7ee08a; display:inline-block; }
+  .right { right:36px; bottom:46px; text-align:right; font:400 12px/1.9 Inter,sans-serif; color:rgba(255,255,255,.85); text-shadow:0 1px 10px rgba(10,30,60,.5); }
+  .right a { color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.4); }
+  .right .npx { font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace; font-size:11.5px; color:rgba(255,255,255,.95); }
+  .hint { left:50%; bottom:18px; transform:translateX(-50%); font:500 10.5px/1 Inter,sans-serif; letter-spacing:.32em; text-transform:uppercase; color:rgba(255,255,255,.75); text-shadow:0 1px 8px rgba(10,30,60,.6); }
+  #err { position:fixed; inset:0; display:none; place-items:center; color:#fff; font:14px Inter,sans-serif; background:#0b1c33; z-index:50; padding:24px; text-align:center;}
+  @media (max-width:640px){ .hero{left:24px;bottom:36px} .brand{left:20px;top:18px} .right{display:none} }
+  body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;background:linear-gradient(90deg,rgba(8,22,40,.5),rgba(8,22,40,0) 48%),linear-gradient(0deg,rgba(8,22,40,.35),rgba(8,22,40,0) 38%);}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui brand"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M4 20 L12 4 L20 20"/></svg>Vaibhav Singh</div>
+<div class="ui hero">
+  <h1>Vaibhav<br>Singh.</h1>
+  <p>IIT Delhi '27. I build agent systems other engineers run: MCP Watchdog, AgentCOGS, a TPU MoE kernel. First Claude Student Ambassador in Asia.</p>
+  <span class="tag"><i></i>Open to 2026 internships</span>
+</div>
+<div class="ui right">
+  <div class="npx">$ npx vaibhav11123</div>
+  <a href="https://github.com/vaibhav11123">GitHub</a> &nbsp;·&nbsp; <a href="mailto:vaibhavsinghiitd28@gmail.com">Mail</a>
+</div>
+<div class="ui hint">Scroll to ride</div>
+<div id="err"><div>WebGL could not start in this browser.</div></div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+/* Painted-layer parallax scene. Layers: sky, far ranges, castle, mist, textured ground road, flowered hillside, foreground grass, pollen. */
+const canvas=document.getElementById('c');
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({canvas, antialias:true, alpha:false}); }
+catch(e){ document.getElementById('err').style.display='grid'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0x9db6d2);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 2000);
+const BASE_FOV=50, CAM_Y=1.8, PITCH=-0.075;
+camera.position.set(0,CAM_Y,0);
+camera.rotation.order='YXZ';
+
+const loader=new THREE.TextureLoader();
+function tex(url,raw=false){ const t=loader.load(url); t.colorSpace=raw?THREE.NoColorSpace:THREE.SRGBColorSpace; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; }
+const T={ sky:tex('img/sky.webp'), far:tex('img/far.webp'), castle:tex('img/castle.webp'), hill:tex('img/hill.webp'), hillL:tex('img/hillL.webp'), hills:tex('img/hills.webp'), trees:[0,1,2,3,4].map(i=>tex('img/tree'+i+'.webp')), bushes:[0,1,2,3,4,5,6,7].map(i=>tex('img/bush'+i+'.webp')), fg:tex('img/fg.webp'), road:tex('img/road.webp',true) };
+T.sky.wrapS=THREE.MirroredRepeatWrapping; T.sky.wrapT=THREE.ClampToEdgeWrapping;
+T.road.wrapS=T.road.wrapT=THREE.RepeatWrapping;
+
+const viewH=d=>2*d*Math.tan(THREE.MathUtils.degToRad(BASE_FOV/2));
+const viewW=d=>viewH(d)*(innerWidth/innerHeight);
+const layers=[];
+function layer(map,{d,order,wFrac,aspect,x=0,yBase=0,sway=0,opacity=1,anchor='bottom',squash=1}){
+  const m=new THREE.MeshBasicMaterial({map,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
+  mesh.renderOrder=order; mesh.rotation.y=Math.PI; scene.add(mesh);
+  const L={mesh,d,wFrac,aspect,x,yBase,sway,anchor,squash}; layers.push(L); return L;
+}
+function place(L){
+  const w=viewW(L.d)*L.wFrac, h=w/L.aspect;
+  L.mesh.scale.set(w,h*(L.squash||1),1);
+  const horizon=CAM_Y; // world y of horizon at any depth
+  const y = L.anchor==='bottom' ? horizon+L.yBase*viewH(L.d)+h*(L.squash||1)/2 : horizon+L.yBase*viewH(L.d);
+  L.mesh.position.set(-L.x*viewW(L.d), y, L.d);
+  L.b={x:L.mesh.position.x,y:y,sx:w,sy:h*(L.squash||1)};
+}
+const sky   = layer(T.sky,  {d:1200,order:0,wFrac:1.5,aspect:1916/821,anchor:'center',yBase:0.20});
+const far   = layer(T.far,  {d:900, order:1,wFrac:1.25,aspect:1916/821,yBase:-0.07,squash:.5});
+const castle= layer(T.castle,{d:620,order:2,wFrac:0.52,aspect:1672/941,x:0.034,yBase:-0.085});
+const hill  = layer(T.hill, {d:36,  order:5,wFrac:1.1,aspect:1672/941,x:0.40,yBase:-0.62});
+const hillL = layer(T.hillL,{d:70, order:4.5,wFrac:.9,aspect:1672/941,x:-.30,yBase:-0.50,squash:.62,opacity:.95});
+const hills = layer(T.hills,{d:450,order:3.2,wFrac:1.3,aspect:2048/878,x:0,yBase:-0.07,squash:.22,opacity:.9});
+const fg    = layer(T.fg,   {d:10,  order:7,wFrac:1.25,aspect:1916/821,x:0,yBase:-0.80});
+
+/* soft mist band hiding the ground/horizon seam */
+function mistTexture(){ const c=document.createElement('canvas'); c.width=4; c.height=256; const g=c.getContext('2d'); const gr=g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,'rgba(220,232,246,0)'); gr.addColorStop(.5,'rgba(226,236,248,.85)'); gr.addColorStop(1,'rgba(226,236,248,0)'); g.fillStyle=gr; g.fillRect(0,0,4,256); return new THREE.CanvasTexture(c); }
+const mist=layer(mistTexture(),{d:700,order:3,wFrac:2,aspect:7,anchor:'center',yBase:0});
+mist.mesh.material.opacity=1;
+
+/* textured ground: painted road tile scrolled toward the camera, curving to the castle */
+const groundMat=new THREE.ShaderMaterial({ side:THREE.DoubleSide,
+  transparent:true, depthTest:false, depthWrite:false,
+  uniforms:{ tRoad:{value:T.road}, uTravel:{value:0} },
+  vertexShader:`varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:`
+    varying vec3 vW; uniform sampler2D tRoad; uniform float uTravel;
+    float curve(float z){ return -(0.000085*z*z + 2.2*sin(z*0.012)); }
+    void main(){
+      float z=vW.z, x=vW.x-curve(z);
+      float RW=11.0;                         // world width of one tile
+      float u=x/RW+.5;
+      vec2 uvR=vec2(u, (z+uTravel)/RW*1.0);
+      vec3 road=texture2D(tRoad,uvR).rgb;
+      vec2 uvG=vec2(0.04+0.2*fract(x*0.09+ z*0.003), fract((z+uTravel)/9.0 + x*0.017));
+      vec3 grass=texture2D(tRoad,uvG).rgb;
+      float inRoad=smoothstep(.36,.31,abs(u-.5)+ (sin(z*0.2)*0.004));
+      float inTile=step(abs(u-.5),.5);
+      vec3 col=mix(grass, road, inRoad*inTile);
+      col*=vec3(1.0,.99,.95);
+      float dist=length(vW-cameraPosition);
+      float fogK=smoothstep(40.,520.,dist);
+      col=mix(col, vec3(.86,.9,.95), fogK*.85);
+      float a=1.-smoothstep(380.,620.,dist);
+      gl_FragColor=vec4(col,a);
+    }`
+});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1100,1,1).rotateX(-Math.PI/2), groundMat);
+ground.position.set(0,0,551); ground.renderOrder=4; scene.add(ground);
+
+/* roadside trees: painted sprites streaming toward the camera along the curving road */
+const TREE_ASPECT=[508/708,182/775,293/773,450/666,412/637];
+const curveX=z=>-(0.000085*z*z+2.2*Math.sin(z*0.012));
+const trees=[];
+{ const geo=new THREE.PlaneGeometry(1,1); let seedv=7; const rnd=()=>(seedv=(seedv*16807)%2147483647)/2147483647;
+  for(let i=0;i<46;i++){
+    const k=[0,1,2,3,0,2,3,1,2,3,0,2,1,3,2,0,3,1,2,4][i%20];
+    const m=new THREE.MeshBasicMaterial({map:T.trees[k],transparent:true,depthTest:false,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(geo,m); mesh.rotation.y=Math.PI; mesh.renderOrder=4.6; scene.add(mesh);
+    const side=i%2?1:-1; const H=(k===1?9:k===2?11:7.5)*(0.8+rnd()*0.6);
+    trees.push({mesh,m,k,side,off:7+rnd()*(i%3===0?30:16),H,z0:rnd()*420});
+  } }
+/* meadow bushes, flowers, grass tufts, rocks scattered on both sides */
+const BUSH_ASPECT=[390/341,401/363,418/363,404/328,403/333,418/373,415/368,395/330];
+const bushes=[];
+{ const geo=new THREE.PlaneGeometry(1,1); let sv=11; const rnd=()=>(sv=(sv*16807)%2147483647)/2147483647;
+  for(let i=0;i<170;i++){
+    const k=[2,0,6,2,3,7,1,2,6,4,5,2,0,6][i%14];
+    const m=new THREE.MeshBasicMaterial({map:T.bushes[k],transparent:true,depthTest:false,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(geo,m); mesh.rotation.y=Math.PI; mesh.renderOrder=4.7; scene.add(mesh);
+    const side=rnd()<.5?-1:1; const H=(k===6||k===2?2.6:2.1)*(0.7+rnd()*0.9);
+    bushes.push({mesh,m,k,side,off:3.2+rnd()*rnd()*38,H,z0:300*Math.pow(rnd(),1.5),ph:rnd()*6.28});
+  } }
+/* drifting cloud puffs between the sky and the far ranges */
+function cloudTex(seed){ const c=document.createElement('canvas'); c.width=512; c.height=256; const g=c.getContext('2d'); let a=seed*9301+49297; const r=()=>(a=(a*9301+49297)%233280)/233280;
+  for(let i=0;i<46;i++){ const x=70+r()*372, y=100+r()*60-Math.abs(x-256)*.12, rad=26+r()*50; const gr=g.createRadialGradient(x,y,2,x,y,rad); gr.addColorStop(0,'rgba(255,250,238,.55)'); gr.addColorStop(.6,'rgba(238,244,252,.22)'); gr.addColorStop(1,'rgba(230,238,250,0)'); g.fillStyle=gr; g.fillRect(x-rad,y-rad,rad*2,rad*2);} 
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
+const puffs=[]; for(let i=0;i<7;i++){ const L=layer(cloudTex(i+3),{d:1000-i*40,order:.5+i*.01,wFrac:.55+((i*37)%5)*.06,aspect:2,anchor:'center',yBase:.14+((i*53)%7)*.035,opacity:.8}); L.puff={sp:.004+((i*29)%6)*.0016,ph:i*1.9}; puffs.push(L); }
+/* pollen: drifting soft specks toward the camera */
+function dotTex(){ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'); const gr=g.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,'rgba(255,248,220,1)'); gr.addColorStop(1,'rgba(255,248,220,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); }
+const N=innerWidth<700?160:420; const pg=new THREE.BufferGeometry(); const pp=new Float32Array(N*3);
+const seed=[]; for(let i=0;i<N;i++){ seed.push({x:(Math.random()*2-1)*7,y:.3+Math.random()*4,z:Math.random()*40,s:Math.random()}); }
+pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+const pts=new THREE.Points(pg,new THREE.PointsMaterial({map:dotTex(),size:.16,transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.9,sizeAttenuation:true}));
+pts.renderOrder=8; pts.frustumCulled=false; scene.add(pts);
+
+/* ride loop. travel is distance along the road. wheel, drag, touch and arrow keys move it; a slow cruise keeps it alive. */
+let travel=0, vel=0, CRUISE=9, fish=0, fishT=0, tsim=0, px=0, py=0, cx=0, cy=0, last=performance.now(), dragging=false, lastY=0, lastX=0;
+const manual=new URLSearchParams(location.search).get('manual');
+function nudge(dTravel,dVel){ travel+=dTravel; vel=THREE.MathUtils.clamp(vel+dVel,-14,42); fishT=THREE.MathUtils.clamp(fishT+Math.abs(dVel)*0.004,0,1); }
+addEventListener('wheel',e=>{ const p=e.deltaY*(e.deltaMode===1?16:1); nudge(p*0.06,p*0.012); },{passive:true});
+addEventListener('pointerdown',e=>{ dragging=true; lastY=e.clientY; lastX=e.clientX; });
+addEventListener('pointerup',()=>{dragging=false}); addEventListener('pointercancel',()=>{dragging=false});
+addEventListener('pointermove',e=>{ px=(e.clientX/innerWidth-.5)*2; py=(e.clientY/innerHeight-.5)*2;
+  if(dragging){ const dy=lastY-e.clientY, dx=lastX-e.clientX; lastY=e.clientY; lastX=e.clientX; nudge((dy+Math.abs(dx)*.4)*0.35,(dy+Math.abs(dx)*.4)*0.12); } });
+addEventListener('keydown',e=>{ if(e.key==='ArrowUp'||e.key==='w'||e.key==='PageDown'||e.key===' ')nudge(3,4); if(e.key==='ArrowDown'||e.key==='s'||e.key==='PageUp')nudge(-3,-4); });
+let touchY=null;
+addEventListener('touchstart',e=>{touchY=e.touches[0].clientY; px=(e.touches[0].clientX/innerWidth-.5)*2},{passive:true});
+addEventListener('touchmove',e=>{ if(touchY!=null){ const d=touchY-e.touches[0].clientY; touchY=e.touches[0].clientY; px=(e.touches[0].clientX/innerWidth-.5)*2; nudge(d*0.3,d*0.1);} },{passive:true});
+function layout(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); for(const L of layers) place(L); }
+addEventListener('resize',layout); layout();
+const DOLLY={ [sky.d]:.08, [far.d]:.30, [hills.d]:.55, [mist.d]:.6, [castle.d]:1.0 };
+const NEAR=new Map([[hill,1.15],[hillL,.9],[fg,.5]]);
+function update(dt){
+  tsim+=dt; const t=tsim;
+  vel+=(CRUISE-vel)*Math.min(dt*.9,1); travel+=vel*dt;
+  fishT=Math.max(0,fishT-dt*0.2); fish+=(fishT-fish)*Math.min(dt*5,1);
+  const prog=1-Math.exp(-Math.max(travel,0)/260);
+  // pointer parallax: camera slides sideways in world space, so near layers shift more than far ones
+  cx+=(px*2.6-cx)*Math.min(dt*3,1); cy+=(py*.12-cy)*Math.min(dt*3,1);
+  const bob=Math.sin(travel*1.15)*.045*Math.min(1,Math.abs(vel)/9);
+  camera.fov=BASE_FOV+fish*22; camera.updateProjectionMatrix();
+  camera.position.set(cx-Math.sin(t*.45)*.3, CAM_Y+bob-cy*.5, fish*1.5);
+  camera.rotation.set(PITCH+cy*.03+Math.sin(travel*.575)*.003, Math.PI-cx*.025+Math.sin(t*.3)*.01, Math.sin(t*.7)*.004+Math.sin(travel*.575)*.003);
+  // dolly: layers approach a fixed vanishing point, far ones slowly, the castle fully
+  for(const L of layers){
+    if(!L.b) continue;
+    let s=1;
+    if(DOLLY[L.d]!==undefined && !L.puff){ const k=DOLLY[L.d]; s=L.d/(L.d-300*prog*k); }
+    else if(NEAR.has(L)){ s=1+NEAR.get(L)*prog; }
+    L.mesh.scale.set(L.b.sx*s,L.b.sy*s,1);
+    let x=L.b.x*s, y=CAM_Y+(L.b.y-CAM_Y)*s;
+    if(L.puff){ x=((L.b.x+ (t*L.puff.sp*viewW(L.d))*(1)+L.puff.ph*40)%(viewW(L.d)*1.8)+viewW(L.d)*1.8)%(viewW(L.d)*1.8)-viewW(L.d)*.9; y=L.b.y+Math.sin(t*.2+L.puff.ph)*.02*viewH(L.d); L.mesh.material.opacity=.8*Math.min(1,(1-Math.abs(x)/(viewW(L.d)*.9))*3); }
+    L.mesh.position.set(x,y,L.d);
+  }
+  T.sky.offset.x=.075+Math.sin(t*.04)*.06; T.sky.repeat.x=0.85;
+  hillL.mesh.position.x+=Math.sin(t*.3+2)*.3;
+  hill.mesh.position.x+=Math.sin(t*.35)*.35;
+  fg.mesh.position.x+=Math.sin(t*.8)*.18;
+  groundMat.uniforms.uTravel.value=travel;
+  for(const tr of trees){
+    const z=((tr.z0-travel)%420+420)%420+9;
+    const x=curveX(z)+tr.side*(tr.off+z*0.012);
+    const H=tr.H, W=H*TREE_ASPECT[tr.k];
+    tr.mesh.scale.set(W,H,1); tr.mesh.position.set(x, H/2-H*0.05, z);
+    tr.m.opacity=Math.max(Math.min(1,(420-z)/90)*Math.min(1,(z-9)/10),0);
+    tr.mesh.rotation.z=Math.sin(t*0.7+tr.z0)*0.012;
+  }
+  for(const b of bushes){
+    const z=((b.z0-travel)%300+300)%300+9;
+    const x=curveX(z)+b.side*(b.off+z*0.01);
+    const H=b.H, W=H*BUSH_ASPECT[b.k];
+    b.mesh.scale.set(W,H,1); b.mesh.position.set(x,H*0.42,z);
+    b.m.opacity=Math.min(1,(300-z)/70)*Math.min(1,(z-9)/8);
+    b.mesh.rotation.z=Math.sin(t*1.3+b.ph)*0.025;
+  }
+  const a=pg.attributes.position;
+  for(let i=0;i<N;i++){ const s=seed[i]; const z=((s.z-travel*.9)%40+40)%40; a.setXYZ(i,s.x+Math.sin(t*.6+s.s*9)*.5, s.y+Math.sin(t*1.1+s.s*7)*.15, z+.5); }
+  a.needsUpdate=true;
+}
+function frame(now){
+  const dt=Math.min((now-last)/1000,.05); last=now;
+  update(dt); renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+window.__dw={advance(sec){const n=Math.max(1,Math.round(sec*60)); for(let i=0;i<n;i++)update(sec/n); renderer.render(scene,camera)},setPointer(x,y){px=x;py=y},set(tv){travel=tv; vel=CRUISE},nudge,get travel(){return travel}};
+if(!manual)requestAnimationFrame(frame); else renderer.render(scene,camera);
+</script>
+</body>
+</html>
