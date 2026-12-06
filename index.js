@@ -28,7 +28,6 @@ const rows = [
   ['School', "IIT Delhi '27, Production & Industrial Eng"],
   ['Work', 'MCP Watchdog (100+ devs) - AgentCOGS - TPU MoE kernel'],
   ['Badge', 'first Claude Student Ambassador in Asia'],
-  ['Offer', "EY Summer '26 intern, pre-placement offer in hand"],
   ['', ''],
   ['GitHub', 'github.com/vaibhav11123'],
   ['World', 'vaibhav11123.github.io'],
