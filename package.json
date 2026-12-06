@@ -1,0 +1,22 @@
+{
+  "name": "vaibhav11123",
+  "version": "1.0.0",
+  "description": "npx vaibhav11123 - Vaibhav Singh's terminal card",
+  "type": "commonjs",
+  "bin": {
+    "vaibhav11123": "index.js"
+  },
+  "scripts": {
+    "test": "node index.js"
+  },
+  "keywords": ["vaibhav", "card", "npx-card", "business-card"],
+  "author": "Vaibhav Singh <vaibhavsinghiitd28@gmail.com> (https://github.com/vaibhav11123)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vaibhav11123/npx-card.git"
+  },
+  "engines": {
+    "node": ">=14"
+  }
+}
